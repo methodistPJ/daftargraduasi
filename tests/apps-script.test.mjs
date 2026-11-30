@@ -4,7 +4,7 @@ const signed=b=>[...b].map(x=>x>127?x-256:x),secret='test-secret-for-isolated-ad
 function harness(){
   const cache=new Map(),props={GATEWAY_SECRET:secret,ADMIN_EMAILS:'admin@example.test',APP_SPREADSHEET_ID:'test-database',SOURCE_SPREADSHEET_ID:'test-roster',DATABASE_FOLDER_ID:'private-database-folder'},lock={held:false,acquired:0,released:0,tryLock(){this.held=true;this.acquired++;return true;},waitLock(){this.held=true;},hasLock(){return this.held;},releaseLock(){this.held=false;this.released++;}};
   const ctx={console,Date,JSON,Math,Number,String,Object,Array,RegExp,Error,Set,encodeURIComponent,
-    PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>props[k]=v,getProperties:()=>({...props})})},
+    PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>props[k]=v,setProperties:values=>Object.assign(props,values),getProperties:()=>({...props})})},
     CacheService:{getScriptCache:()=>({get:k=>cache.get(k)||null,put:(k,v)=>cache.set(k,v),remove:k=>cache.delete(k)})},LockService:{getScriptLock:()=>lock},
     Utilities:{getUuid:()=>crypto.randomUUID(),Charset:{UTF_8:'utf8'},DigestAlgorithm:{SHA_256:'sha256'},
       computeDigest:(alg,v)=>signed(crypto.createHash(alg).update(typeof v==='string'?v:Buffer.from(v.map(x=>(x+256)%256))).digest()),
@@ -12,7 +12,7 @@ function harness(){
       base64Decode:v=>signed(Buffer.from(v,'base64')),base64Encode:v=>Buffer.from(v.map(x=>(x+256)%256)).toString('base64'),
       newBlob:v=>({getDataAsString:()=>Buffer.from(v.map(x=>(x+256)%256)).toString('latin1')})},
     ContentService:{MimeType:{JSON:'application/json'},createTextOutput:text=>({text,setMimeType(){return this;}})} };
-  vm.createContext(ctx);vm.runInContext(domain,ctx);vm.runInContext(fs.readFileSync(new URL('../backend/diet.js',import.meta.url),'utf8'),ctx);vm.runInContext(adapter,ctx);
+  vm.createContext(ctx);vm.runInContext(domain,ctx);vm.runInContext(fs.readFileSync(new URL('../backend/diet.js',import.meta.url),'utf8'),ctx);vm.runInContext(fs.readFileSync(new URL('../backend/seating.js',import.meta.url),'utf8'),ctx);vm.runInContext(adapter,ctx);
   let state=ctx.TWYDomain.initial([{id:'test-student',name:'MURID DUMMY',className:'6H',active:true}]);state.settings.registrationOpen=true;state.settings.paymentDeadline='2099-11-20';
   const originalCommit=ctx.commitState_;
   ctx.loadState_=()=>structuredClone(state);ctx.loadStateFresh_=()=>structuredClone(state);ctx.commitState_=s=>{state=structuredClone(s);};
@@ -140,4 +140,49 @@ test('saving a meal preference writes only its namespace and leaves complete can
   assert.equal(again.data.diet.vegetarianCount,0);
   assert.equal(h.call('admin.dashboard',{section:'mealPreferences'}, {role:'admin',email:'admin@example.test'}).data.vegetarianCount,0);
   assert.deepEqual(h.state,snapshot);
+});
+
+function seatingFixture(){
+ const h=harness(),r=h.call('public.register',registration).data;
+ const row={registrationId:r.registration.id,studentId:registration.studentId,studentTable:'M1',parentTable:'P1',guardianIds:r.registration.guardians.map(g=>g.id)};
+ return {h,r,row,admin:{role:'admin',email:'admin@example.test'}};
+}
+test('seating is private, parent-scoped and leaves canonical state unchanged',()=>{
+ const {h,r,row,admin}=seatingFixture(),before=structuredClone(h.state);
+ assert.equal(h.call('admin.settings',{section:'seating',assignments:[row]}).error.code,'UNAUTHORIZED');
+ assert.equal(h.call('parent.get',{section:'seating'}).error.code,'UNAUTHORIZED');
+ assert.equal(h.call('admin.settings',{section:'seating',assignments:[row]},admin).data.saved,1);
+ assert.deepEqual(h.state,before);
+ const own=h.call('parent.get',{section:'seating',registrationId:'another-family'},undefined,r.sessionToken).data.seating;
+ assert.equal(own.parentTable,'P1');assert.equal(own.studentTable,'M1');assert.equal(own.needsReview,false);
+ assert.ok(!JSON.stringify(own).includes(r.registration.id));
+ assert.equal(h.call('parent.pass',{},undefined,r.sessionToken).data.pass.seating.parentTable,'P1');
+ assert.deepEqual(h.state,before);
+});
+test('seating rejects invalid table and mismatched guests before storing anything',()=>{
+ for(const change of [{studentTable:'M8'},{parentTable:'P99'},{guardianIds:[]},{studentId:'wrong'},{registrationId:'wrong'}]){
+  const {h,row,admin}=seatingFixture(),before=structuredClone(h.state);
+  assert.equal(h.call('admin.settings',{section:'seating',assignments:[{...row,...change}]},admin).ok,false);
+  assert.equal(Object.keys(h.props).some(k=>k.startsWith('SEATING_PLAN_')),false);assert.deepEqual(h.state,before);
+ }
+ const {h,row,admin}=seatingFixture();
+ assert.equal(h.call('admin.settings',{section:'seating',assignments:[row,row]},admin).ok,false);
+ assert.equal(h.call('admin.settings',{section:'seating',assignments:[]},admin).ok,false);
+});
+test('changed family does not silently reuse an outdated parent-table assignment',()=>{
+ const {h,r,row,admin}=seatingFixture();h.call('admin.settings',{section:'seating',assignments:[row]},admin);
+ h.state.guardians.push({id:'new-guest',registrationId:r.registration.id,name:'EXTRA TEST GUEST',phone:'0123456789',active:true});
+ const own=h.call('parent.get',{section:'seating'},undefined,r.sessionToken).data.seating;
+ assert.equal(own.needsReview,true);assert.equal(own.parentTable,null);assert.equal(own.studentTable,'M1');
+});
+test('scan and partial check-in retain seating and the original QR',()=>{
+ const {h,r,row,admin}=seatingFixture();h.call('admin.settings',{section:'seating',assignments:[row]},admin);
+ const reg=h.state.registrations[0];h.state.receipts.push({id:'test-receipt',registrationId:reg.id});h.state.payments.push({id:'test-paid',receiptId:'test-receipt',registrationId:reg.id,amountCents:15000,status:'VERIFIED'});
+ h.state.settings.eventDate=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+ const code=h.ctx.attendanceCode_(reg.id),inspected=h.call('admin.inspectPass',{code},admin).data.pass;
+ assert.equal(inspected.seating.parentTable,'P1');
+ const checked=h.call('admin.checkIn',{code,personIds:[inspected.people[0].id]},admin);
+ assert.equal(checked.ok,true);assert.equal(checked.data.pass.seating.parentTable,'P1');assert.equal(checked.data.pass.seating.studentTable,'M1');
+ assert.equal(checked.data.addedCount,1);assert.equal(h.ctx.attendanceCode_(reg.id),code);
+ assert.equal(h.call('parent.pass',{},undefined,r.sessionToken).data.pass.checkedInCount,1);
 });
