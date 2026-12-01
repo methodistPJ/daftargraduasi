@@ -333,21 +333,21 @@ function renderDiet(target, diet, justSaved = false) {
     }, 'Sedang menyimpan pilihan hidangan…');
   };
 }
-const guideData={students:[
-  ['Smart casual berkolar','Kemeja berkolar dan seluar panjang. Jubah ungu dipakai di atas pakaian yang selesa.'],
-  ['Smart casual yang sopan','Blouse dan seluar yang kemas, selesa dan bersesuaian untuk majlis sekolah.'],
-  ['Baju Melayu','Pakaian kebangsaan yang kemas. Elakkan aksesori besar yang mengganggu jubah.'],
-  ['Baju Kurung','Pakaian tradisional yang selesa dipakai di bawah jubah graduasi.']
-],guardians:[
-  ['Kemas tanpa blazer','Kemeja berkolar dengan seluar panjang sudah bersesuaian.'],
-  ['Blazer sebagai pilihan','Kemeja dan blazer untuk yang selesa. Blazer serta tali leher tidak diwajibkan.'],
-  ['Blouse & seluar','Pilihan smart casual yang sopan, kemas dan selesa.'],
-  ['Blouse dengan blazer','Lapisan tambahan mengikut keselesaan; bukan syarat wajib.'],
-  ['Baju Kurung','Pakaian tradisional yang kemas juga sesuai untuk suasana majlis.']
-]};
+const guideData={students:{poster:'dresscode-graduates-1dec2026.png',title:'Graduan Tahun 6',items:[
+ ['Kemeja & seluar slack','Kemeja berkolar atau blaus formal bersama seluar slack.'],
+ ['Pakaian tradisional','Baju Melayu, Baju Kurung dan pakaian tradisional lain yang bersesuaian.'],
+ ['Formal & selesa','Pakaian formal lain juga sesuai, asalkan selesa disarung jubah di atasnya.'],
+ ['Kasut bertutup','Elakkan pakaian tebal atau terlalu berlapis.']
+]},guardians:{poster:'dresscode-adults-1dec2026.png',title:'Ibu Bapa & Tetamu',items:[
+ ['Lelaki','Kemeja berkolar dan seluar slack, kemeja batik, Baju Melayu, blazer / suit atau three-piece suit.'],
+ ['Perempuan','Baju Kurung, kebaya, blaus dengan seluar formal atau skirt labuh, busana batik atau suit wanita.'],
+ ['Kasut bertutup','Blazer dan tali leher ialah pilihan. Kasut tumit tidak diwajibkan.'],
+ ['Elakkan','Jeans, T-shirt, seluar pendek dan selipar.']
+]}};
 function showGuide(afterRegistration=false){guideReturn=afterRegistration;renderGuide();}
 function renderGuide(){
-  const cards=guideData[guideGroup];showDialog(`<div class="guide-panel">${miniLogo()}<p class="step-label">PANDUAN PAKAIAN MAJLIS</p><h2 id="flow-title">Dressed for <br><em>Our Big Day</em></h2><p class="guide-intro">Untuk keselesaan dan kelancaran majlis, berikut ialah panduan pakaian buat murid serta ibu bapa dan waris yang hadir.</p><div class="guide-tabs" role="tablist" aria-label="Panduan pakaian"><button role="tab" id="guide-students" aria-selected="${guideGroup==='students'}" class="${guideGroup==='students'?'active':''}">Murid Tahun 6</button><button role="tab" id="guide-guardians" aria-selected="${guideGroup==='guardians'}" class="${guideGroup==='guardians'?'active':''}">Ibu Bapa & Waris</button></div><div class="character-grid" aria-label="Semua contoh pakaian">${cards.map(([title,description],i)=>`<article class="character-card"><img src="assets/${guideGroup}-${i+1}.webp" alt="${E(title)}: ${E(description)}" loading="lazy"><h3>${title}</h3><p>${description}</p></article>`).join('')}</div><p class="quiet-note">Semua contoh ditunjukkan di atas. Ilustrasi ialah cadangan gaya, bukan warna pakaian wajib.</p><div class="guide-reminder">${guideGroup==='students'?'<strong>Murid Tahun 6:</strong> Smart casual atau pakaian kebangsaan/tradisional yang kemas dan selesa di bawah jubah ungu. Pakaian tradisional lain yang bersesuaian juga dialu-alukan. Elakkan pakaian terlalu tebal atau aksesori besar.':'<strong>Ibu Bapa & Waris — Smart Casual:</strong> Berpakaian kemas dan selesa. Kemeja, polo berkolar, blouse, Baju Kurung atau pakaian tradisional yang bersesuaian amat digalakkan. <strong>Blazer ialah pilihan, bukan kewajipan.</strong> Tiada warna, jenama atau sut formal diwajibkan.'}</div><div class="guide-done"><button class="button button-navy" id="guide-done">${guideReturn?'SELESAI / KEMBALI KE LAMAN UTAMA':currentRegistration?'KEMBALI KE PENDAFTARAN':'KEMBALI KE LAMAN UTAMA'}</button></div></div>`);
+  const guide=guideData[guideGroup];
+  showDialog(`<div class="guide-panel updated-dress-guide">${miniLogo()}<p class="step-label">THE WONDER YEARS 2026</p><h2 id="flow-title">Panduan pakaian majlis.</h2><div class="guide-tabs" role="tablist" aria-label="Panduan pakaian"><button role="tab" id="guide-students" aria-selected="${guideGroup==='students'}" class="${guideGroup==='students'?'active':''}">Graduan Tahun 6</button><button role="tab" id="guide-guardians" aria-selected="${guideGroup==='guardians'}" class="${guideGroup==='guardians'?'active':''}">Ibu Bapa & Tetamu</button></div><div class="guide-poster"><a href="assets/${guide.poster}" target="_blank" rel="noopener" aria-label="Buka poster ${guide.title} saiz penuh"><img src="assets/${guide.poster}" alt="Poster panduan pakaian ${guide.title}. Ringkasan teks tersedia di bawah." width="1055" height="1492"></a></div><a class="guide-fullsize" href="assets/${guide.poster}" target="_blank" rel="noopener">BUKA POSTER SAIZ PENUH</a><details class="guide-summary"><summary>RINGKASAN PANDUAN</summary><ul>${guide.items.map(([title,description])=>`<li><strong>${E(title)}:</strong> ${E(description)}</li>`).join('')}</ul><p>Ilustrasi ialah contoh gaya, bukan warna pakaian wajib.</p></details><div class="guide-done"><button class="button button-navy" id="guide-done">${guideReturn?'SELESAI / KEMBALI KE LAMAN UTAMA':currentRegistration?'KEMBALI KE PENDAFTARAN':'KEMBALI KE LAMAN UTAMA'}</button></div></div>`);
   $('#guide-students').onclick=()=>{guideGroup='students';renderGuide();};$('#guide-guardians').onclick=()=>{guideGroup='guardians';renderGuide();};$('#guide-done').onclick=()=>{if(guideReturn){success=null;guideReturn=false;closeDialog();}else if(currentRegistration)showProfile();else closeDialog();};
 }
 function showPrivacy(){showDialog(panel('Privasi pendaftaran.','Maklumat keluarga digunakan untuk urusan graduasi sahaja.',`<div class="privacy-text"><p>Nama murid dan kelas dirujuk daripada senarai rasmi sekolah. Nama waris, nombor telefon dan resit digunakan untuk pendaftaran, pengurusan tempat serta semakan bayaran.</p><p>Resit disimpan dalam folder terhad kepada urus setia. Senarai penuh murid dan fail resit tidak dimasukkan ke kod laman awam.</p><p>Pilih nama dan kelas anak, kemudian sahkan nombor telefon utama yang didaftarkan untuk membuka rekod. Nombor rujukan dan kod akses tidak diperlukan. Fail resit asal hanya boleh dibuka oleh urus setia. Urus setia tidak memerlukan kata laluan bank atau kod OTP perbankan anda.</p><p>Hubungi urus setia sekolah untuk pembetulan maklumat atau pertanyaan tentang penyimpanan rekod.</p></div><div class="flow-actions"><button class="button button-navy" id="privacy-close">FAHAM</button></div>`));$('#privacy-close').onclick=closeDialog;}
