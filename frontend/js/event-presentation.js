@@ -17,7 +17,7 @@ export function eventPresentation(settings, now = Date.now()) {
   if (days === 0) countdown = 'Hari ini hari graduasi kita!';
   return {
     closed, qrMode, countdown,
-    label:'Semak / Kemaskini',
-    description:'Semak nombor meja, senarai tetamu dan status bayaran. Kehadiran didaftarkan oleh urus setia di kaunter; QR tidak diperlukan.'
+    label:'SEMAK KEDUDUKAN MEJA / STATUS KEHADIRAN',
+    description:'Semak meja dan status keluarga anda. QR tidak diperlukan.'
   };
 }

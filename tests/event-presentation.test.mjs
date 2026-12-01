@@ -11,10 +11,10 @@ test('closed landing observes Malaysia midnight after the extended deadline',()=
 test('parent access remains name-and-phone updates on the eve and day of the event',()=>{
   const before=at('2026-11-30T23:59:59+08:00');
   assert.equal(before.qrMode,false);
-  assert.equal(before.label,'Semak / Kemaskini');
+  assert.equal(before.label,'SEMAK KEDUDUKAN MEJA / STATUS KEHADIRAN');
   const next=at('2026-11-30T16:00:00Z');
   assert.equal(next.qrMode,true);
-  assert.equal(next.label,'Semak / Kemaskini');
+  assert.equal(next.label,'SEMAK KEDUDUKAN MEJA / STATUS KEHADIRAN');
   assert.match(next.description,/QR tidak diperlukan/);
   assert.equal(next.countdown,'Esok hari graduasi kita!');
   assert.equal(at('2026-12-02T14:30:00+08:00').countdown,'Hari ini hari graduasi kita!');
