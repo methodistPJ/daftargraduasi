@@ -126,8 +126,15 @@ function doPost(e) {
       else throw error_('NOT_FOUND','Tindakan tidak dijumpai.',404);
     }
     else if(action==='admin.inspectPass'||action==='admin.checkIn') {
-      var code=String(input.code||'').trim(),target=state.registrations.find(function(r){return equal_(attendanceCode_(r.id),code);});
-      if(!/^TWY26-[a-f0-9]{64}$/.test(code)||!target)throw error_('INVALID_PASS','QR tidak sah. Gunakan QR Kehadiran rasmi graduasi.',404);
+      var code=String(input.code||'').trim(),target;
+      if(input.registrationId!==undefined) {
+        if(typeof input.registrationId!=='string')throw error_('NOT_FOUND','Pendaftaran tidak dijumpai.',404);
+        target=state.registrations.find(function(r){return r.id===input.registrationId&&r.status==='ACTIVE';});
+        if(!target)throw error_('NOT_FOUND','Pendaftaran tidak dijumpai.',404);
+      } else {
+        target=state.registrations.find(function(r){return equal_(attendanceCode_(r.id),code);});
+        if(!/^TWY26-[a-f0-9]{64}$/.test(code)||!target)throw error_('INVALID_PASS','QR tidak sah. Sila cari nama graduan.',404);
+      }
       if(action==='admin.inspectPass'){result={pass:attendancePassWithSeating_(state,target.id),canCheckIn:new Date(Date.now()+8*3600000).toISOString().slice(0,10)===state.settings.eventDate};}
       else {result=TWYDomain.checkIn(state,target.id,ctx,input.personIds);result.pass.seating=seatingView_(state,target.id);changed=!result.alreadyUsed;}
     }

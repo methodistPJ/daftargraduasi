@@ -8,13 +8,14 @@ test('closed landing observes Malaysia midnight after the extended deadline',()=
   assert.equal(at('2026-11-23T00:00:00+08:00').closed,true);
   assert.equal(at('2026-11-23T09:00:00+08:00').countdown,'9 hari lagi untuk kita raikan bersama.');
 });
-test('QR CTA starts exactly on 1 December in Malaysia',()=>{
+test('parent access remains name-and-phone updates on the eve and day of the event',()=>{
   const before=at('2026-11-30T23:59:59+08:00');
   assert.equal(before.qrMode,false);
   assert.equal(before.label,'Semak / Kemaskini');
   const next=at('2026-11-30T16:00:00Z');
   assert.equal(next.qrMode,true);
-  assert.equal(next.label,'Dapatkan QR Kehadiran');
+  assert.equal(next.label,'Semak / Kemaskini');
+  assert.match(next.description,/QR tidak diperlukan/);
   assert.equal(next.countdown,'Esok hari graduasi kita!');
   assert.equal(at('2026-12-02T14:30:00+08:00').countdown,'Hari ini hari graduasi kita!');
 });

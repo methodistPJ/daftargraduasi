@@ -186,3 +186,29 @@ test('scan and partial check-in retain seating and the original QR',()=>{
  assert.equal(checked.data.addedCount,1);assert.equal(h.ctx.attendanceCode_(reg.id),code);
  assert.equal(h.call('parent.pass',{},undefined,r.sessionToken).data.pass.checkedInCount,1);
 });
+
+test('organizer name lookup opens the family without QR and cannot be called publicly',()=>{
+ const {h,r,row,admin}=seatingFixture();h.call('admin.settings',{section:'seating',assignments:[row]},admin);
+ assert.equal(h.call('admin.inspectPass',{registrationId:r.registration.id}).error.code,'UNAUTHORIZED');
+ assert.equal(h.call('admin.inspectPass',{registrationId:r.registration.id},{role:'admin',email:'outsider@example.test'}).error.code,'UNAUTHORIZED');
+ const before=structuredClone(h.state),result=h.call('admin.inspectPass',{registrationId:r.registration.id},admin);
+ assert.equal(result.ok,true);assert.equal(result.data.pass.people.length,2);assert.equal(result.data.pass.guardianCount,1);assert.equal(result.data.pass.seating.parentTable,'P1');assert.deepEqual(h.state,before);
+ assert.equal(h.call('admin.inspectPass',{registrationId:'missing'},admin).error.code,'NOT_FOUND');
+});
+test('name-based arrival records selected people, late arrivals and retries without counting anyone twice',()=>{
+ const {h,r,row,admin}=seatingFixture();h.call('admin.settings',{section:'seating',assignments:[row]},admin);
+ h.state.receipts.push({id:'counter-receipt',registrationId:r.registration.id});h.state.payments.push({id:'counter-payment',receiptId:'counter-receipt',registrationId:r.registration.id,amountCents:15000,status:'VERIFIED'});
+ const id=r.registration.id,people=h.call('admin.inspectPass',{registrationId:id},admin).data.pass.people;
+ const before=structuredClone(h.state);
+ assert.equal(h.call('admin.checkIn',{registrationId:id,personIds:[people[0].id]},admin).error.code,'EVENT_NOT_TODAY');assert.deepEqual(h.state,before);
+ h.state.settings.eventDate=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+ const first=h.call('admin.checkIn',{registrationId:id,personIds:[people[0].id]},admin);assert.equal(first.ok,true);assert.equal(first.data.pass.checkedInCount,1);
+ const second=h.call('admin.checkIn',{registrationId:id,personIds:[people[1].id]},admin);assert.equal(second.ok,true);assert.equal(second.data.pass.checkedInCount,2);assert.equal(second.data.pass.seating.parentTable,'P1');
+ const again=h.call('admin.checkIn',{registrationId:id,personIds:people.map(p=>p.id)},admin);assert.equal(again.ok,true);assert.equal(again.data.alreadyUsed,true);assert.equal(again.data.addedCount,0);assert.equal(h.state.registrations[0].attendance.partySize,2);
+});
+test('counter lookup retains payment checks and rejects person IDs from outside the selected family',()=>{
+ const {h,r,admin}=seatingFixture(),id=r.registration.id;h.state.settings.eventDate=new Date(Date.now()+8*3600000).toISOString().slice(0,10);const before=structuredClone(h.state);
+ assert.equal(h.call('admin.checkIn',{registrationId:id,personIds:['guardian:someone-else']},admin).error.code,'SELECT_PEOPLE');
+ assert.equal(h.call('admin.checkIn',{registrationId:id,personIds:['student:'+registration.studentId]},admin).error.code,'PASS_NOT_READY');
+ assert.equal(h.call('admin.checkIn',{registrationId:id,personIds:['student:'+registration.studentId]}).error.code,'UNAUTHORIZED');assert.deepEqual(h.state,before);
+});

@@ -44,9 +44,7 @@ function updateLanding() {
   $('#event-access-copy').textContent = presentation.description;
   document.querySelectorAll('[data-access-label]').forEach(label => { label.textContent = presentation.label; });
   document.querySelector('[data-action="access"] [data-access-label]').textContent = presentation.closed ? presentation.label : 'Daftar Kehadiran';
-  $('#preparation-note').textContent = presentation.qrMode
-    ? 'Simpan QR keluarga sebelum hadir. QR tersedia selepas bayaran penuh disahkan oleh Urus Setia.'
-    : 'Pendaftaran telah ditutup. Keluarga berdaftar masih boleh menyemak maklumat dan menghantar resit.';
+  $('#preparation-note').textContent = 'QR tidak diperlukan untuk kehadiran. Apabila tiba, pergi ke meja pendaftaran dan sebut nama graduan kepada urus setia.';
 }
 updateLanding();
 setInterval(updateLanding, 60000);
@@ -78,7 +76,7 @@ document.querySelectorAll('[data-action]').forEach(button => button.addEventList
     return;
   }
   if (action === 'access' || action === 'return') {
-    accessIntent = eventPresentation(official?.settings || landingDefaults).qrMode ? 'pass' : 'profile';
+    accessIntent = 'profile';
     showLogin();
   }
   if (action === 'guide') showGuide(false);
@@ -251,7 +249,7 @@ async function showLogin(){
 function showPhoneVerification(){
   showDialog(panel('Sahkan nombor telefon.','Masukkan nombor telefon utama yang digunakan semasa mendaftar untuk membuka rekod anak.',`${selectedStudent()}<form id="verify-phone-form"><label class="field"><span>Nombor telefon yang didaftarkan</span><input id="verify-phone" type="tel" autocomplete="tel" placeholder="0189044630" required><small>Nombor sahaja, tanpa ruang atau sengkang. Format akan dikemaskan secara automatik.</small></label><div class="flow-actions"><button type="button" class="button button-plain" id="phone-back">CARI NAMA LAIN</button><button type="submit" class="button button-navy">BUKA PENDAFTARAN</button></div></form>`));
   $('#phone-back').onclick=()=>showStudent(true);
-  $('#verify-phone-form').onsubmit=e=>{e.preventDefault();run(async()=>{const contactPhone=formatPhone($('#verify-phone').value);if(!/^0[1-9]\d{7,9}$/.test(contactPhone))throw new Error('Masukkan nombor telefon yang sah, contohnya 0189044630.');const result=await api('auth.login',{studentId:draft.student.id,contactPhone});sessionToken=result.sessionToken;currentRegistration=result.registration;if(!official)await refreshPublic();showProfile();if(accessIntent==='pass'&&currentRegistration.passEligible)await showPass();}, 'Sedang menyemak nombor telefon…');};
+  $('#verify-phone-form').onsubmit=e=>{e.preventDefault();run(async()=>{const contactPhone=formatPhone($('#verify-phone').value);if(!/^0[1-9]\d{7,9}$/.test(contactPhone))throw new Error('Masukkan nombor telefon yang sah, contohnya 0189044630.');const result=await api('auth.login',{studentId:draft.student.id,contactPhone});sessionToken=result.sessionToken;currentRegistration=result.registration;if(!official)await refreshPublic();showProfile();}, 'Sedang menyemak nombor telefon…');};
 }
 function showNotRegistered(){
   const closed = eventPresentation(official?.settings || landingDefaults).closed;
@@ -265,25 +263,20 @@ function showNotRegistered(){
 }
 function history(r){return `<section class="payment-history"><h3>Sejarah bayaran</h3>${r.payments.length?r.payments.map(p=>`<div class="history-row"><span>${money(p.amountCents)}<br><small>${new Date(p.createdAt).toLocaleDateString('ms-MY')}</small></span><span class="status-pill ${p.status.toLowerCase()}">${labels[p.status]||E(p.status)}</span></div>${p.reviewNote?`<p class="quiet-note">Catatan urus setia: ${E(p.reviewNote)}</p>`:''}`).join(''):'<p class="quiet-note">Belum ada resit diterima.</p>'}</section>`;}
 function paymentConfirmation(r) {
-  if (r.verifiedCents <= 0 || r.outstandingCents > 0) {
-    return '<p class="info-note">QR Kehadiran akan tersedia selepas bayaran penuh disahkan oleh urus setia.</p>';
-  }
-  const detail = r.passEligible
-    ? 'Jumpa di majlis graduasi. Tunjukkan QR kehadiran kepada Urus Setia di pintu masuk.'
-    : 'Hubungi Urus Setia untuk semakan status pas kehadiran anda.';
-  return `<section class="payment-confirmation" aria-labelledby="payment-confirmation-title">
-    <span class="payment-confirmation-mark" aria-hidden="true">✓</span>
-    <h3 id="payment-confirmation-title">Tahniah, bayaran penuh telah disahkan!</h3>
-    <p>${detail}</p>
-    ${r.passEligible ? '<button class="button button-navy" id="open-pass">LIHAT QR KEHADIRAN</button>' : ''}
-  </section>`;
+  if(r.outstandingCents>0)return '<p class="info-note">Bayaran masih berbaki '+money(r.outstandingCents)+'. Sila rujuk urus setia untuk semakan.</p>';
+  return '<section class="payment-confirmation"><h3>Bayaran penuh telah disahkan!</h3><p>Kehadiran akan direkodkan oleh urus setia di meja pendaftaran.</p></section>';
+}
+function arrivalCard(r) {
+  const entries=r.attendance?.entries||[];
+  const present=id=>r.attendance&&(!r.attendance.entries||entries.some(e=>e.personId===id));
+  return `<section class="arrival-instructions"><h3>QR TIDAK DIPERLUKAN</h3><p>Apabila tiba, sila ke <strong>meja pendaftaran</strong> dan sebut nama graduan kepada urus setia. Petugas akan mendaftarkan kehadiran graduan dan tetamu yang sudah sampai.</p></section><section class="family-guests"><h3>TETAMU DALAM PENDAFTARAN ANDA</h3>${r.guardians.length?`<ul>${r.guardians.map(g=>`<li><strong>${E(g.name.toLocaleUpperCase('ms'))}</strong><span>${present('guardian:'+g.id)?'SUDAH HADIR':'BELUM DAFTAR MASUK'}</span></li>`).join('')}</ul>`:'<p>Tiada tetamu berdaftar.</p>'}<p class="quiet-note">Graduan: ${E(r.student.name)} — ${present('student:'+r.student.id)?'SUDAH HADIR':'BELUM DAFTAR MASUK'}</p></section><button type="button" class="button button-plain" id="refresh-family-status">SEMAK STATUS TERKINI</button>`;
 }
 function showProfile(){
   const r=currentRegistration;success=null;
-  showDialog(panel('Pendaftaran anda.','Semak bayaran, kemas kini waris atau muat naik resit di sini.',`<div class="return-heading"><h3>${E(r.student.name)}</h3><span class="class-badge">Kelas ${E(r.student.className)}</span></div><section id="diet-panel" class="diet-panel" aria-label="Pilihan hidangan keluarga"><h3>Hidangan vegetarian</h3><p role="status">Sedang memuatkan pilihan hidangan…</p></section>${paymentConfirmation(r)}<div id="seating-panel" role="status">Sedang memuatkan penempatan meja…</div>${!r.seatsHeld&&r.guardians.length?'<p class="form-message">Tempahan waris telah dilepaskan oleh urus setia. Tempahan semula tertakluk kepada baki kuota.</p>':''}<ul class="summary-list"><li><span>Waris</span><strong>${r.guardians.length} orang</strong></li><li><span>Jumlah pakej</span><strong>${money(r.totalCents)}</strong></li><li><span>Bayaran disahkan</span><strong>${money(r.verifiedCents)}</strong></li><li class="total"><span>Baki bayaran</span><strong>${money(r.outstandingCents)}</strong></li></ul>${r.overpaymentCents?`<p class="info-note">Lebihan ${money(r.overpaymentCents)} akan disemak urus setia. Tiada bayaran balik automatik.</p>`:''}<button class="add-guardian" id="edit-registration">Kemaskini waris / nombor telefon</button>${bankDetails()}${history(r)}<p class="info-note">Rujukan transaksi bank: <strong>${E(official.settings.bankReference)}</strong>. Bayar baki yang belum dijelaskan sahaja.</p><label class="field"><span>Resit bayaran tambahan atau terdahulu</span><input id="return-receipt" type="file" accept="image/png,image/jpeg,application/pdf"></label><label class="field"><span>Amaun dalam resit ini (RM)</span><input id="return-amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="${(r.outstandingCents/100).toFixed(2)}"></label><div class="payment-options"><button class="button button-navy" id="return-upload">MUAT NAIK RESIT</button><button class="button button-plain" id="return-guide">PANDUAN PAKAIAN MAJLIS</button></div>`));bindCopies();
+  showDialog(panel('Meja dan kehadiran keluarga.','Semak nombor meja, tetamu berdaftar dan status keluarga anda.',`<div class="return-heading"><h3>${E(r.student.name)}</h3><span class="class-badge">Kelas ${E(r.student.className)}</span></div><div id="seating-panel" role="status">Sedang memuatkan penempatan meja…</div>${arrivalCard(r)}${paymentConfirmation(r)}<details class="family-extras"><summary>MAKLUMAT HIDANGAN</summary><section id="diet-panel" class="diet-panel" aria-label="Pilihan hidangan keluarga"><h3>Hidangan vegetarian</h3><p role="status">Sedang memuatkan pilihan hidangan…</p></section></details>${!r.seatsHeld&&r.guardians.length?'<p class="form-message">Tempahan waris telah dilepaskan oleh urus setia. Tempahan semula tertakluk kepada baki kuota.</p>':''}<ul class="summary-list"><li><span>Waris</span><strong>${r.guardians.length} orang</strong></li><li><span>Jumlah pakej</span><strong>${money(r.totalCents)}</strong></li><li><span>Bayaran disahkan</span><strong>${money(r.verifiedCents)}</strong></li><li class="total"><span>Baki bayaran</span><strong>${money(r.outstandingCents)}</strong></li></ul>${r.overpaymentCents?`<p class="info-note">Lebihan ${money(r.overpaymentCents)} akan disemak urus setia. Tiada bayaran balik automatik.</p>`:''}<button class="add-guardian" id="edit-registration">Kemaskini waris / nombor telefon</button>${bankDetails()}${history(r)}<p class="info-note">Rujukan transaksi bank: <strong>${E(official.settings.bankReference)}</strong>. Bayar baki yang belum dijelaskan sahaja.</p><label class="field"><span>Resit bayaran tambahan atau terdahulu</span><input id="return-receipt" type="file" accept="image/png,image/jpeg,application/pdf"></label><label class="field"><span>Amaun dalam resit ini (RM)</span><input id="return-amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="${(r.outstandingCents/100).toFixed(2)}"></label><div class="payment-options"><button class="button button-navy" id="return-upload">MUAT NAIK RESIT</button><button class="button button-plain" id="return-guide">PANDUAN PAKAIAN MAJLIS</button></div>`));bindCopies();
   loadDiet(r);
   loadSeating(r);
-  $('#open-pass')?.addEventListener('click',()=>run(showPass, 'Sedang menyediakan QR kehadiran…'));
+  $('#refresh-family-status').onclick=()=>run(async()=>{const result=await api('parent.get',{},sessionToken);currentRegistration=result.registration;showProfile();},'Sedang menyemak status terkini…');
   $('#edit-registration').onclick=()=>{draft={student:r.student,contactPhone:r.contactPhone,guardians:r.guardians.map(g=>({...g})),attending:r.guardians.length>0,updateKey:key(),reserveSeats:false};showGuardians(true);};
   let receiptKey=key();$('#return-upload').onclick=()=>run(async()=>{const payload=await receiptPayload($('#return-receipt').files[0],Math.round(Number($('#return-amount').value)*100),receiptKey);const result=await api('parent.receipt',payload,sessionToken);currentRegistration=result.registration;receiptKey=key();showDialog(panel('Resit berjaya diterima!','Terima kasih! Bukti pembayaran anda akan disemak oleh pihak urus setia.',`<p class="info-note">Muat naik resit tidak mengubah kuota atau mengesahkan bayaran secara automatik.</p><div class="flow-actions"><button class="button button-navy" id="receipt-continue">TERUSKAN KE PANDUAN PAKAIAN</button></div>`));$('#receipt-continue').onclick=()=>showGuide(true);refreshPublic({afterWrite:true}).catch(()=>{});}, 'Sedang memuat naik resit…');
   $('#return-guide').onclick=()=>showGuide(false);
@@ -339,12 +332,6 @@ function renderDiet(target, diet, justSaved = false) {
       toast('Pilihan hidangan berjaya disimpan.');
     }, 'Sedang menyimpan pilihan hidangan…');
   };
-}
-async function showPass(){
-  const [{pass}, {drawPassQR}] = await Promise.all([api('parent.pass',{},sessionToken), import('./qr-display.js')]);
-  if(!pass.available){await refreshPublic();throw new Error('QR belum tersedia. Bayaran penuh perlu disahkan oleh urus setia.');}
-  showDialog(panel('QR Kehadiran.','Satu QR untuk murid bersama semua waris dalam pendaftaran ini.',`<section class="pass-card"><p class="eyebrow">PAS GRADUASI · 2 DISEMBER 2026</p><h3>${E(pass.student.name)}</h3><p>Kelas ${E(pass.student.className)} · ${pass.guardianCount} waris · ${pass.partySize} orang keseluruhan</p><canvas id="attendance-qr" aria-label="QR Kehadiran rasmi graduasi"></canvas><p class="pass-status ${pass.attendance?'used':''}">${pass.checkedInCount?(pass.remainingCount===0?'SEMUA SUDAH HADIR':pass.checkedInCount+' DARIPADA '+pass.partySize+' SUDAH HADIR'):'BAYARAN PENUH DISAHKAN'}</p><p>${E(pass.venue)}</p>${seatingCard(pass.seating)}<p class="quiet-note">Tunjukkan QR ini kepada petugas di pintu masuk. Simpan untuk kegunaan keluarga sendiri.</p></section><div class="payment-options"><a class="button button-navy" id="save-pass" download="TWY2026-QR-Kehadiran.png">SIMPAN QR</a><button class="button button-plain" id="pass-back">KEMBALI KE PENDAFTARAN</button></div>`));
-  const canvas=$('#attendance-qr');drawPassQR(canvas,pass.code);$('#save-pass').href=canvas.toDataURL('image/png');$('#pass-back').onclick=showProfile;
 }
 const guideData={students:[
   ['Smart casual berkolar','Kemeja berkolar dan seluar panjang. Jubah ungu dipakai di atas pakaian yang selesa.'],

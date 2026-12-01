@@ -17,9 +17,7 @@ export function eventPresentation(settings, now = Date.now()) {
   if (days === 0) countdown = 'Hari ini hari graduasi kita!';
   return {
     closed, qrMode, countdown,
-    label:qrMode ? 'Dapatkan QR Kehadiran' : 'Semak / Kemaskini',
-    description:qrMode
-      ? 'Cari nama anak dan sahkan nombor telefon untuk mendapatkan QR kehadiran keluarga.'
-      : 'Semak maklumat keluarga, status bayaran dan resit sebelum majlis.'
+    label:'Semak / Kemaskini',
+    description:'Semak nombor meja, senarai tetamu dan status bayaran. Kehadiran didaftarkan oleh urus setia di kaunter; QR tidak diperlukan.'
   };
 }
