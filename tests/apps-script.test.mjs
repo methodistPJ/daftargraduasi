@@ -199,6 +199,7 @@ test('name-based arrival records selected people, late arrivals and retries with
  const {h,r,row,admin}=seatingFixture();h.call('admin.settings',{section:'seating',assignments:[row]},admin);
  h.state.receipts.push({id:'counter-receipt',registrationId:r.registration.id});h.state.payments.push({id:'counter-payment',receiptId:'counter-receipt',registrationId:r.registration.id,amountCents:15000,status:'VERIFIED'});
  const id=r.registration.id,people=h.call('admin.inspectPass',{registrationId:id},admin).data.pass.people;
+ h.state.settings.eventDate='2099-12-02'; // Keep the pre-event assertion independent of the real graduation date.
  const before=structuredClone(h.state);
  assert.equal(h.call('admin.checkIn',{registrationId:id,personIds:[people[0].id]},admin).error.code,'EVENT_NOT_TODAY');assert.deepEqual(h.state,before);
  h.state.settings.eventDate=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
